@@ -1,7 +1,12 @@
 """L3 sin red ni key: parseo y flujo con juez simulado."""
 
 import qa_agent.l3 as l3
-from qa_agent.l3 import parse_findings
+from qa_agent.l3 import JUDGE_PROMPT, parse_findings
+
+
+def test_prompt_fija_criterios_explicitos():
+    for criterio in ("contrast", "alt text", "labels", "heading order"):
+        assert criterio in JUDGE_PROMPT
 
 
 def test_parseo_clasifica_severidad():
