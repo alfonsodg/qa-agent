@@ -60,9 +60,7 @@ def test_resuelve_ref_en_body():
                 "post": {
                     "requestBody": {
                         "content": {
-                            "application/json": {
-                                "schema": {"$ref": "#/components/schemas/Item"}
-                            }
+                            "application/json": {"schema": {"$ref": "#/components/schemas/Item"}}
                         }
                     },
                     "responses": {"201": {}},
