@@ -12,6 +12,13 @@ from qa_agent.report import Finding, Report
 
 _PLACEHOLDER = re.compile(r"\{prev\.([a-zA-Z0-9_.]+)\}")
 
+_STANDARDS = {
+    "step-reachable": "HTTP RFC 9110",
+    "step-status": "HTTP RFC 9110",
+    "step-field": "OpenAPI",
+    "step-latency": "presupuesto",
+}
+
 
 def _lookup(data: object, dotted: str) -> object:
     current = data
@@ -88,4 +95,7 @@ def run_l2(base_url: str, journey: list[dict], timeout_s: float = 10.0) -> Repor
                 findings.append(Finding("step-field", "major", where, f"falta {field}"))
         if ms > float(step.get("latency_ms", 5000.0)):
             findings.append(Finding("step-latency", "minor", where, f"{ms:.0f}ms"))
+    for finding in findings:
+        ref = _STANDARDS.get(finding.rule, "-")
+        finding.detail = f"[{ref}] {finding.detail}"
     return Report("L2", findings)

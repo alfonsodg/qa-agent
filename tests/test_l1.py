@@ -59,6 +59,15 @@ def test_l1_bloquea_sin_responses(base_url, tmp_path):
     assert any(f.rule == "op-responses" for f in report.findings)
 
 
+def test_l1_cita_estandar_en_hallazgo(base_url, tmp_path):
+    spec = _spec({"/items": {"post": {"operationId": "create"}}})
+    path = tmp_path / "openapi.json"
+    path.write_text(json.dumps(spec))
+    report = run_l1(Target(base_url, str(path)))
+    tagged = [f for f in report.findings if f.rule == "op-responses"]
+    assert tagged and tagged[0].detail.startswith("[OpenAPI]")
+
+
 def test_l1_bloquea_base_caida(tmp_path):
     spec = _spec({"/items": {"get": {"operationId": "l", "responses": {"200": {}}}}})
     path = tmp_path / "openapi.json"

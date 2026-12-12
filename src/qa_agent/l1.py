@@ -11,6 +11,25 @@ from qa_agent.report import Finding, Report
 
 METHODS = ("get", "post", "put", "patch", "delete")
 
+STANDARDS = {
+    "spec-present": "OpenAPI",
+    "spec-parse": "OpenAPI",
+    "spec-paths": "OpenAPI",
+    "spec-version": "OpenAPI",
+    "base-reachable": "HTTP RFC 9110",
+    "base-latency": "presupuesto",
+    "op-responses": "OpenAPI",
+    "op-success": "HTTP RFC 9110",
+    "op-identified": "OpenAPI",
+    "op-auth": "OWASP API2:2023",
+}
+
+
+def _tag(findings: list[Finding]) -> None:
+    for finding in findings:
+        ref = STANDARDS.get(finding.rule, "-")
+        finding.detail = f"[{ref}] {finding.detail}"
+
 
 @dataclass
 class Target:
@@ -41,11 +60,13 @@ def run_l1(target: Target) -> Report:
     findings: list[Finding] = []
     if not target.openapi:
         findings.append(Finding("spec-present", "blocker", "-", "sin OpenAPI"))
+        _tag(findings)
         return Report("L1", findings)
     try:
         spec = load_spec(target.openapi)
     except Exception as e:  # noqa: BLE001
         findings.append(Finding("spec-parse", "blocker", target.openapi, str(e)[:120]))
+        _tag(findings)
         return Report("L1", findings)
 
     if not isinstance(spec.get("paths"), dict) or not spec["paths"]:
@@ -80,4 +101,5 @@ def run_l1(target: Target) -> Report:
             sec = op.get("security", spec.get("security"))
             if not sec and target.base_url.startswith("http://"):
                 findings.append(Finding("op-auth", "major", where, "http sin seguridad"))
+    _tag(findings)
     return Report("L1", findings)

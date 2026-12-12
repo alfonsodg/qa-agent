@@ -72,3 +72,4 @@ def test_l2_falla_en_paso_roto(base_url):
     report = run_l2(base_url, journey)
     assert not report.passed
     assert report.findings[0].rule == "step-status"
+    assert report.findings[0].detail.startswith("[HTTP RFC 9110]")
