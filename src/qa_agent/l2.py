@@ -8,16 +8,13 @@ import time
 import urllib.error
 import urllib.request
 
+from qa_agent import standards as _standards
+
 from qa_agent.report import Finding, Report
 
 _PLACEHOLDER = re.compile(r"\{prev\.([a-zA-Z0-9_.]+)\}")
 
-_STANDARDS = {
-    "step-reachable": "HTTP RFC 9110",
-    "step-status": "HTTP RFC 9110",
-    "step-field": "OpenAPI",
-    "step-latency": "presupuesto",
-}
+_STANDARDS: dict[str, str] = _standards.load()["l2"]
 
 
 def _lookup(data: object, dotted: str) -> object:
