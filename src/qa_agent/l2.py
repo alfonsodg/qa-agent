@@ -1,0 +1,91 @@
+"""Nivel 2: journeys funcionales contra la API real. Solo corre si L1 pasa."""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+import urllib.error
+import urllib.request
+
+from qa_agent.report import Finding, Report
+
+_PLACEHOLDER = re.compile(r"\{prev\.([a-zA-Z0-9_.]+)\}")
+
+
+def _lookup(data: object, dotted: str) -> object:
+    current = data
+    for part in dotted.split("."):
+        if isinstance(current, dict):
+            current = current.get(part)
+        else:
+            return None
+    return current
+
+
+def _render(value: object, prev: object) -> object:
+    if isinstance(value, str):
+
+        def _swap(match: re.Match[str]) -> str:
+            found = _lookup(prev, match.group(1))
+            return str(found) if found is not None else match.group(0)
+
+        return _PLACEHOLDER.sub(_swap, value)
+    if isinstance(value, dict):
+        return {k: _render(v, prev) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_render(v, prev) for v in value]
+    return value
+
+
+def _call(method: str, url: str, body: object, timeout_s: float) -> tuple[int | None, object]:
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method.upper())
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as r:
+            raw = r.read().decode() or "null"
+            try:
+                return r.status, json.loads(raw)
+            except json.JSONDecodeError:
+                return r.status, {"_text": raw}
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode() or "null"
+        try:
+            return e.code, json.loads(raw)
+        except json.JSONDecodeError:
+            return e.code, {"_text": raw}
+    except Exception as e:  # noqa: BLE001
+        return None, {"_error": str(e)[:160]}
+
+
+def run_l2(base_url: str, journey: list[dict], timeout_s: float = 10.0) -> Report:
+    findings: list[Finding] = []
+    prev: object = {}
+    for i, step in enumerate(journey):
+        name = step.get("name", f"step-{i}")
+        method = str(step.get("method", "GET"))
+        url = base_url.rstrip("/") + "/" + str(step.get("path", "/")).lstrip("/")
+        url = str(_render(url, prev))
+        body = _render(step.get("body"), prev)
+        expected = int(step.get("expect_status", 200 if method.upper() == "GET" else 201))
+        start = time.monotonic()
+        status, payload = _call(method, url, body, timeout_s)
+        ms = (time.monotonic() - start) * 1000
+        prev = payload
+        where = f"{method.upper()} {url} [{name}]"
+        if status is None:
+            findings.append(Finding("step-reachable", "blocker", where, str(payload)[:120]))
+            continue
+        if status != expected:
+            findings.append(
+                Finding("step-status", "blocker", where, f"HTTP {status} != {expected}")
+            )
+            continue
+        for field in step.get("expect_fields", []):
+            if _lookup(payload, field) is None:
+                findings.append(Finding("step-field", "major", where, f"falta {field}"))
+        if ms > float(step.get("latency_ms", 5000.0)):
+            findings.append(Finding("step-latency", "minor", where, f"{ms:.0f}ms"))
+    return Report("L2", findings)
