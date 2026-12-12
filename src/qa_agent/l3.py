@@ -11,12 +11,15 @@ from pathlib import Path
 from qa_agent.report import Finding, Report
 
 JUDGE_PROMPT = (
-    "Audit this page screenshot against this checklist: "
-    "1 contrast of text, 2 images without alt text, "
-    "3 inputs without visible labels, 4 heading order, "
-    "5 icon-only buttons without text, 6 empty or error states, "
-    "7 tiny tap targets or overlapping elements. "
-    "Format: one line per issue like 'SEVERITY - what - where'. "
+    "Audit this screenshot against these criteria, citing each id: "
+    "[WCAG 1.4.3] text contrast below 4.5:1, "
+    "[WCAG 1.1.1] images without alt text, "
+    "[WCAG 3.3.2] inputs without visible labels, "
+    "[WCAG 1.3.1] broken heading order, "
+    "[WCAG 4.1.2] icon-only buttons without accessible names, "
+    "[Nielsen 9] empty or error states without guidance, "
+    "[WCAG 2.5.8] tap targets under 24px or overlapping. "
+    "Format: one line per issue like 'SEVERITY - [ID] what - where'. "
     "Severity is blocker, major or minor. Max 12 lines, no intro."
 )
 DEFAULT_MODEL = "z-ai/glm-5.3-flash"

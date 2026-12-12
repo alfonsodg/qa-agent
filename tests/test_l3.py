@@ -5,7 +5,7 @@ from qa_agent.l3 import JUDGE_PROMPT, parse_findings
 
 
 def test_prompt_fija_criterios_explicitos():
-    for criterio in ("contrast", "alt text", "labels", "heading order"):
+    for criterio in ("WCAG 1.4.3", "WCAG 1.1.1", "WCAG 3.3.2", "Nielsen 9"):
         assert criterio in JUDGE_PROMPT
 
 
