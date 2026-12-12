@@ -48,6 +48,29 @@ def parse_findings(text: str) -> list[Finding]:
     return findings
 
 
+def discover_pages(base_url: str, max_pages: int = 5) -> list[str]:
+    """Crawl a un nivel: enlaces mismo origen desde la portada."""
+    from playwright.sync_api import sync_playwright
+    from urllib.parse import urljoin, urlparse
+
+    origin = f"{urlparse(base_url).scheme}://{urlparse(base_url).netloc}"
+    found: list[str] = [base_url.rstrip("/") or base_url]
+    executable = "/usr/bin/chromium" if Path("/usr/bin/chromium").exists() else None
+    with sync_playwright() as p:
+        kwargs = {"executable_path": executable} if executable else {}
+        browser = p.chromium.launch(**kwargs)  # type: ignore[arg-type]
+        page = browser.new_page()
+        page.goto(base_url, timeout=30000)
+        for href in page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)"):
+            abs_url = urljoin(base_url, href).split("#")[0].rstrip("/")
+            if abs_url.startswith(origin) and abs_url not in found:
+                found.append(abs_url)
+            if len(found) >= max_pages:
+                break
+        browser.close()
+    return found
+
+
 def judge(image: bytes, model: str, api_key: str) -> str:
     body = {
         "model": model,
@@ -91,14 +114,23 @@ def run_l3(
     target_url: str,
     model: str = DEFAULT_MODEL,
     api_key: str | None = None,
-    shot_path: Path = Path("reports/l3-home.png"),
+    pages: list[str] | None = None,
+    shot_dir: Path = Path("reports"),
+    max_pages: int = 5,
 ) -> Report:
     key = api_key or os.environ.get("OPENROUTER_API_KEY")
     if not key:
         return Report("L3", [Finding("ux-key", "blocker", "-", "falta OPENROUTER_API_KEY")])
-    shot = screenshot(target_url, shot_path)
-    try:
-        text = judge(shot.read_bytes(), model, key)
-    except Exception as e:  # noqa: BLE001
-        return Report("L3", [Finding("ux-judge", "blocker", target_url, str(e)[:160])])
-    return Report("L3", parse_findings(text))
+    targets = pages if pages is not None else discover_pages(target_url, max_pages)
+    findings: list[Finding] = []
+    for i, page_url in enumerate(targets):
+        shot = screenshot(page_url, shot_dir / f"l3-{i}.png")
+        try:
+            text = judge(shot.read_bytes(), model, key)
+        except Exception as e:  # noqa: BLE001
+            findings.append(Finding("ux-judge", "blocker", page_url, str(e)[:160]))
+            continue
+        for finding in parse_findings(text):
+            finding.where = f"{page_url} :: {finding.where}"
+            findings.append(finding)
+    return Report("L3", findings)

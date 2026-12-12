@@ -22,7 +22,7 @@ def test_parseo_vacio_sin_hallazgos():
 
 def test_l3_sin_key_es_blocker(tmp_path, monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-    report = l3.run_l3("http://127.0.0.1:9", shot_path=tmp_path / "s.png")
+    report = l3.run_l3("http://127.0.0.1:9", shot_dir=tmp_path)
     assert not report.passed
     assert report.findings[0].rule == "ux-key"
 
@@ -36,9 +36,9 @@ def test_l3_flujo_con_juez_simulado(tmp_path, monkeypatch):
 
     monkeypatch.setattr(l3, "screenshot", _fake_shot)
     monkeypatch.setattr(l3, "judge", lambda image, model, key: "major - boton sin texto - cabecera")
-    report = l3.run_l3("http://x", shot_path=tmp_path / "s.png")
+    report = l3.run_l3("http://x", pages=["http://x/a"], shot_dir=tmp_path)
     assert report.passed  # major no bloquea
-    assert report.findings[0].where == "cabecera"
+    assert report.findings[0].where == "http://x/a :: cabecera"
 
 
 def test_screenshot_real_archivo_local(tmp_path):
