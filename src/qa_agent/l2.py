@@ -83,10 +83,15 @@ def run_l2(base_url: str, journey: list[dict], timeout_s: float = 10.0) -> Repor
             findings.append(Finding("step-reachable", "blocker", where, str(payload)[:120]))
             continue
         if status != expected:
-            findings.append(
-                Finding("step-status", "blocker", where, f"HTTP {status} != {expected}")
-            )
-            continue
+            if 200 <= status <= 299:
+                findings.append(
+                    Finding("step-status", "major", where, f"HTTP {status} != {expected}")
+                )
+            else:
+                findings.append(
+                    Finding("step-status", "blocker", where, f"HTTP {status} != {expected}")
+                )
+                continue
         for field in step.get("expect_fields", []):
             if _lookup(payload, field) is None:
                 findings.append(Finding("step-field", "major", where, f"falta {field}"))
