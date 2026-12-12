@@ -23,6 +23,9 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self):  # noqa: N802
         length = int(self.headers.get("Content-Length", 0))
         self.rfile.read(length)
+        if self.path == "/lax":
+            self._send(200, {"id": "z"})
+            return
         _STORE["item"] = {"id": "abc", "name": "x"}
         self._send(201, _STORE["item"])
 
@@ -73,3 +76,18 @@ def test_l2_falla_en_paso_roto(base_url):
     assert not report.passed
     assert report.findings[0].rule == "step-status"
     assert report.findings[0].detail.startswith("[HTTP RFC 9110]")
+
+
+def test_l2_deriva_2xx_es_major_no_blocker(base_url):
+    journey = [
+        {
+            "name": "laxo",
+            "method": "POST",
+            "path": "/lax",
+            "expect_status": 201,
+            "expect_fields": ["id"],
+        }
+    ]
+    report = run_l2(base_url, journey)
+    assert report.passed
+    assert report.findings[0].severity == "major"
