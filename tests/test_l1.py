@@ -1,0 +1,79 @@
+"""L1 contra servidor local y specs sinteticas: determinista, sin red."""
+
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import pytest
+
+from qa_agent.l1 import Target, run_l1
+
+
+class _Handler(BaseHTTPRequestHandler):
+    def do_GET(self):  # noqa: N802
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"ok")
+
+    def log_message(self, *args):  # noqa: ANN002, ANN202
+        pass
+
+
+@pytest.fixture()
+def base_url():
+    server = HTTPServer(("127.0.0.1", 0), _Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
+def _spec(paths: dict) -> dict:
+    return {"openapi": "3.1.0", "info": {"title": "t", "version": "1"}, "paths": paths}
+
+
+def test_l1_pasa_con_spec_sana(base_url, tmp_path):
+    spec = _spec(
+        {
+            "/items": {
+                "get": {
+                    "operationId": "list",
+                    "security": [{}],
+                    "responses": {"200": {"description": "ok"}},
+                }
+            }
+        }
+    )
+    path = tmp_path / "openapi.json"
+    path.write_text(json.dumps(spec))
+    report = run_l1(Target(base_url, str(path)))
+    assert report.passed, report.as_dict()
+
+
+def test_l1_bloquea_sin_responses(base_url, tmp_path):
+    spec = _spec({"/items": {"post": {"operationId": "create"}}})
+    path = tmp_path / "openapi.json"
+    path.write_text(json.dumps(spec))
+    report = run_l1(Target(base_url, str(path)))
+    assert not report.passed
+    assert any(f.rule == "op-responses" for f in report.findings)
+
+
+def test_l1_bloquea_base_caida(tmp_path):
+    spec = _spec({"/items": {"get": {"operationId": "l", "responses": {"200": {}}}}})
+    path = tmp_path / "openapi.json"
+    path.write_text(json.dumps(spec))
+    report = run_l1(Target("http://127.0.0.1:9", str(path), timeout_s=0.5))
+    assert not report.passed
+    assert any(f.rule == "base-reachable" for f in report.findings)
+
+
+def test_cli_exit_code(base_url, tmp_path, capsys):
+    import sys
+
+    sys.argv = ["qa-agent", "run", "--target", base_url]
+    from qa_agent.__main__ import main
+
+    assert main(["run", "--target", base_url]) == 1  # sin OpenAPI = blocker
+    out = capsys.readouterr().out
+    assert '"passed": false' in out

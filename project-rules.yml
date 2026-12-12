@@ -1,0 +1,109 @@
+version: 1
+
+project: qa-agent
+coordination_repo: alfonsodg/qa-agent
+owners: [alfonsodg]
+reviewers: [alfonsodg]
+
+identity:
+  mode: user-only
+  pool: provisioned
+  roles:
+    coder: { scope: "rama del issue", may_approve: false }
+    reviewer: { scope: "solo lectura", may_approve: true }
+    tester: { scope: "rama del issue", may_approve: false }
+    docs: { scope: "rama del issue", may_approve: false }
+    deployer: { scope: "solo deploy aprobado", may_approve: false }
+
+branches:
+  default_target: develop
+  proveedor: optional
+  protected: [main, qa]
+  required_jobs: [lint, test]
+  green_definition: "pipeline no-skipped en verde"
+
+environments:
+  dev: { deploy: [deployer], approval: user }
+  qa: { deploy: [], approval: user }
+  prod: { deploy: [], approval: user }
+
+services:
+  backend: { access: { coder: write, tester: write, reviewer: read, deployer: none } }
+
+secrets:
+  names: [OPENROUTER_API_KEY]
+  store: "node-local ~/.config/ai-agents/secrets/openrouter.key y .env local; INFRA.md"
+
+models:
+  allowed: [openrouter/z-ai-glm-5-flash]
+  budget_usd_per_session: 2
+  mcp: [context7, sequential-thinking, memory]
+
+validation:
+  lint: make lint
+  test: make test
+  build: make build
+
+domain:
+  kind: software
+  structure: "repo hackathon standalone en qa-agent/; src/qa_agent/ con niveles L1/L2/L3, tests/ y docs/; trabajo temporal solo en worktrees/"
+  deployment: "sin despliegue a qa/prod durante la hackaton; CLI local mas video; repo publico en GitHub exigido por LabLab"
+  operations: "issues en GitHub; ramas feat/fix/docs/test desde develop; validacion make lint y make test"
+  overrides:
+    - rule: "todo repositorio se crea en GitLab con glab"
+      scope: structure
+      justification: "LabLab exige repo publico en GitHub; proyecto open-source de hackaton"
+      approved_by: alfonsodg
+      approved_on: "2026-12-12"
+
+stack:
+  language: python
+  runtime: python3.14
+  package_manager: uv
+  components:
+    python: "3.14.10"
+    uv: "0.13.4"
+    ruff: "0.12.11"
+    pytest: "8.3.4"
+  baseline: latest_stable
+  versions: { python: "3.14.10", uv: "0.13.4", ruff: "0.12.11" }
+
+maintenance:
+  owner: alfonsodg
+  dependency_cadence: "no aplica durante 48h; revisar tras la entrega"
+  security_patches:
+    sla: "72 h desde la alerta"
+    requires_user_approval: true
+  major_upgrade_window: { opens: "2026-12-14", closes: "2026-12-20" }
+
+code_policy:
+  file_limits: { soft: 300, hard: 500 }
+  linters: [ruff, shellcheck, markdownlint]
+  commit_convention: "Conventional Commits con scope del servicio"
+  coverage_minimum: 80
+  review_rules: "un revisor distinto del autor; el autor no aprueba su propio MR"
+
+data:
+  pii: false
+  production_data_local: false
+
+test_data:
+  mode: synthetic
+  sources: ["servidor HTTP local y specs sinteticas en tests/"]
+  notes: "Decision explicita del usuario 2026-12-12: app real solo como target de demo, tests siempre sinteticos"
+
+worktrees: worktrees/
+
+limits:
+  request_timeout_ms: 300000
+  retries: 2
+  pinned: { opencode: "2.2.6", claude: "2.1.319" }
+  required_plugins: [context-persistence, resilience, hook-bridge]
+
+forbidden:
+  - migraciones en producción
+  - force-push
+  - borrar ramas
+  - cambiar settings de GitLab
+
+permissions_extend: []
