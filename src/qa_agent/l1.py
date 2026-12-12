@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
@@ -42,6 +43,8 @@ def _get(url: str, timeout_s: float) -> tuple[int | None, float]:
     try:
         with urllib.request.urlopen(url, timeout=timeout_s) as r:
             return r.status, (time.monotonic() - start) * 1000
+    except urllib.error.HTTPError as e:
+        return e.code, (time.monotonic() - start) * 1000
     except Exception:  # noqa: BLE001
         return None, (time.monotonic() - start) * 1000
 
