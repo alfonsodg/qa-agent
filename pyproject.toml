@@ -5,7 +5,9 @@ description = "Agente QA por niveles: API, funcional y UX con gates"
 readme = "README.md"
 requires-python = "==3.14.10"
 
-dependencies = []
+dependencies = [
+    "playwright>=1.66.0",
+]
 
 [dependency-groups]
 dev = [

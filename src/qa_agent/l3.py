@@ -1,0 +1,104 @@
+"""Nivel 3: capturas mas juez de vision con severidad. Solo corre si L2 pasa."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import urllib.request
+from pathlib import Path
+
+from qa_agent.report import Finding, Report
+
+JUDGE_PROMPT = (
+    "List the UX and accessibility issues in this page screenshot. "
+    "Format: one line per issue like 'SEVERITY - what - where'. "
+    "Severity is blocker, major or minor. Max 12 lines, no intro."
+)
+DEFAULT_MODEL = "z-ai/glm-5.3-flash"
+
+
+def screenshot(url: str, out_path: Path) -> Path:
+    from playwright.sync_api import sync_playwright
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    executable = "/usr/bin/chromium" if Path("/usr/bin/chromium").exists() else None
+    with sync_playwright() as p:
+        kwargs = {"executable_path": executable} if executable else {}
+        browser = p.chromium.launch(**kwargs)  # type: ignore[arg-type]
+        page = browser.new_page(viewport={"width": 1280, "height": 800})
+        page.goto(url, timeout=30000)
+        page.screenshot(path=str(out_path))
+        browser.close()
+    return out_path
+
+
+def parse_findings(text: str) -> list[Finding]:
+    findings: list[Finding] = []
+    for line in text.splitlines():
+        line = line.strip().lstrip("-*0123456789. ")
+        parts = [p.strip() for p in line.split(" - ", 2)]
+        if len(parts) != 3:
+            continue
+        severity, what, where = parts
+        severity = severity.lower()
+        if severity not in ("blocker", "major", "minor"):
+            continue
+        findings.append(Finding("ux-vision", severity, where[:160], f"{what[:200]} (juez vision)"))
+    return findings
+
+
+def judge(image: bytes, model: str, api_key: str) -> str:
+    body = {
+        "model": model,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": JUDGE_PROMPT},
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": "data:image/png;base64," + base64.b64encode(image).decode()
+                        },
+                    },
+                ],
+            }
+        ],
+        "max_tokens": 600,
+        "temperature": 0.0,
+    }
+    req = urllib.request.Request(
+        "https://openrouter.ai/api/v1/chat/completions",
+        data=json.dumps(body).encode(),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "qa-agent/0.1",
+            "HTTP-Referer": "https://github.com/alfonsodg/qa-agent",
+            "X-Title": "qa-agent L3",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=120) as r:
+        out = json.load(r)
+    content = out["choices"][0]["message"].get("content") or ""
+    if not content:
+        raise ValueError("juez sin respuesta utilizable")
+    return content
+
+
+def run_l3(
+    target_url: str,
+    model: str = DEFAULT_MODEL,
+    api_key: str | None = None,
+    shot_path: Path = Path("reports/l3-home.png"),
+) -> Report:
+    key = api_key or os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        return Report("L3", [Finding("ux-key", "blocker", "-", "falta OPENROUTER_API_KEY")])
+    shot = screenshot(target_url, shot_path)
+    try:
+        text = judge(shot.read_bytes(), model, key)
+    except Exception as e:  # noqa: BLE001
+        return Report("L3", [Finding("ux-judge", "blocker", target_url, str(e)[:160])])
+    return Report("L3", parse_findings(text))

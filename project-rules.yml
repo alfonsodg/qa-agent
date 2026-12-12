@@ -65,6 +65,7 @@ stack:
     uv: "0.13.4"
     ruff: "0.12.11"
     pytest: "8.3.4"
+    playwright: "1.66.0"
   baseline: latest_stable
   versions: { python: "3.14.10", uv: "0.13.4", ruff: "0.12.11" }
 
