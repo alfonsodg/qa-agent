@@ -7,22 +7,12 @@ import time
 import urllib.request
 from dataclasses import dataclass
 
+from qa_agent import standards as _standards
 from qa_agent.report import Finding, Report
 
 METHODS = ("get", "post", "put", "patch", "delete")
 
-STANDARDS = {
-    "spec-present": "OpenAPI",
-    "spec-parse": "OpenAPI",
-    "spec-paths": "OpenAPI",
-    "spec-version": "OpenAPI",
-    "base-reachable": "HTTP RFC 9110",
-    "base-latency": "presupuesto",
-    "op-responses": "OpenAPI",
-    "op-success": "HTTP RFC 9110",
-    "op-identified": "OpenAPI",
-    "op-auth": "OWASP API2:2023",
-}
+STANDARDS: dict[str, str] = _standards.load()["l1"]
 
 
 def _tag(findings: list[Finding]) -> None:

@@ -8,20 +8,21 @@ import os
 import urllib.request
 from pathlib import Path
 
+from qa_agent import standards as _standards
 from qa_agent.report import Finding, Report
 
-JUDGE_PROMPT = (
-    "Audit this screenshot against these criteria, citing each id: "
-    "[WCAG 1.4.3] text contrast below 4.5:1, "
-    "[WCAG 1.1.1] images without alt text, "
-    "[WCAG 3.3.2] inputs without visible labels, "
-    "[WCAG 1.3.1] broken heading order, "
-    "[WCAG 4.1.2] icon-only buttons without accessible names, "
-    "[Nielsen 9] empty or error states without guidance, "
-    "[WCAG 2.5.8] tap targets under 24px or overlapping. "
-    "Format: one line per issue like 'SEVERITY - [ID] what - where'. "
-    "Severity is blocker, major or minor. Max 12 lines, no intro."
-)
+
+def _build_prompt() -> str:
+    items = ", ".join(f"[{c['id']}] {c['check']}" for c in _standards.load()["l3"])
+    return (
+        "Audit this screenshot against these criteria, citing each id: "
+        f"{items}. "
+        "Format: one line per issue like 'SEVERITY - [ID] what - where'. "
+        "Severity is blocker, major or minor. Max 12 lines, no intro."
+    )
+
+
+JUDGE_PROMPT = _build_prompt()
 DEFAULT_MODEL = "z-ai/glm-5.3-flash"
 
 
