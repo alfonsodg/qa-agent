@@ -96,7 +96,7 @@ def judge(image: bytes, model: str, api_key: str) -> str:
                 ],
             }
         ],
-        "max_tokens": 600,
+        "max_tokens": 1500,
         "temperature": 0.0,
     }
     req = urllib.request.Request(
@@ -112,8 +112,9 @@ def judge(image: bytes, model: str, api_key: str) -> str:
     )
     with urllib.request.urlopen(req, timeout=120) as r:
         out = json.load(r)
-    content = out["choices"][0]["message"].get("content") or ""
-    if not content:
+    message = out["choices"][0]["message"]
+    content = message.get("content") or message.get("reasoning") or ""
+    if not content.strip():
         raise ValueError("juez sin respuesta utilizable")
     return content
 

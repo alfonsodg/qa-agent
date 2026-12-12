@@ -9,6 +9,28 @@ def test_prompt_fija_criterios_explicitos():
         assert criterio in JUDGE_PROMPT
 
 
+def test_juez_usa_razonamiento_como_respaldo(monkeypatch):
+    import io
+    import json as _json
+    import urllib.request as _url
+
+    payload = {
+        "choices": [
+            {"message": {"content": None, "reasoning": "major - x - y"}, "finish_reason": "length"}
+        ]
+    }
+
+    class _Fake:
+        def __enter__(self):
+            return io.BytesIO(_json.dumps(payload).encode())
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr(_url, "urlopen", lambda req, timeout: _Fake())
+    assert l3.judge(b"png", "m", "k") == "major - x - y"
+
+
 def test_parseo_clasifica_severidad():
     text = (
         "blocker - sin alt en logo - cabecera\n"
