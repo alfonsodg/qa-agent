@@ -53,6 +53,37 @@ def test_sin_post_no_hay_journeys():
     assert journeys_from_spec(spec) == []
 
 
+def test_resuelve_ref_en_body():
+    spec = {
+        "paths": {
+            "/items": {
+                "post": {
+                    "requestBody": {
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/Item"}
+                            }
+                        }
+                    },
+                    "responses": {"201": {}},
+                }
+            },
+            "/items/{id}": {"get": {"responses": {"200": {}}}},
+        },
+        "components": {
+            "schemas": {
+                "Item": {
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {"name": {"type": "string"}},
+                }
+            }
+        },
+    }
+    journeys = journeys_from_spec(spec)
+    assert journeys[0]["steps"][0]["body"] == {"name": "test"}
+
+
 class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         if self.path == "/":

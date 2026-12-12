@@ -21,11 +21,27 @@ def _dummy_value(schema: dict) -> object:
     return "test"
 
 
-def _required_body(op: dict) -> object:
+def resolve(spec: dict, schema: object) -> dict:
+    """Resuelve $ref locales (#/...) hasta el esquema final."""
+    seen = 0
+    while isinstance(schema, dict) and isinstance(schema.get("$ref"), str) and seen < 10:
+        ref = schema["$ref"]
+        if not ref.startswith("#/"):
+            break
+        node: object = spec
+        for part in ref[2:].split("/"):
+            node = node.get(part, {}) if isinstance(node, dict) else {}
+        schema = node
+        seen += 1
+    return schema if isinstance(schema, dict) else {}
+
+
+def _required_body(spec: dict, op: dict) -> object:
     try:
-        schema = op["requestBody"]["content"]["application/json"]["schema"]
+        raw = op["requestBody"]["content"]["application/json"]["schema"]
     except (KeyError, TypeError):
         return None
+    schema = resolve(spec, raw)
     if schema.get("type") == "object":
         required = set(schema.get("required", []))
         props = schema.get("properties", {})
@@ -57,7 +73,7 @@ def journeys_from_spec(spec: dict) -> list[dict]:
                 "expect_fields": ["id"],
             }
         ]
-        body = _required_body(post)
+        body = _required_body(spec, post)
         if body is not None:
             steps[0]["body"] = body
         steps.append(
