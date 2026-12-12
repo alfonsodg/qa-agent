@@ -82,9 +82,7 @@ def test_l1_bloquea_base_caida(tmp_path):
 
 
 def test_base_con_405_no_bloquea(base_url, tmp_path):
-    spec = _spec(
-        {"/items": {"get": {"operationId": "l", "responses": {"200": {}}}}}
-    )
+    spec = _spec({"/items": {"get": {"operationId": "l", "responses": {"200": {}}}}})
     path = tmp_path / "openapi.json"
     path.write_text(json.dumps(spec))
     report = run_l1(Target(base_url + "/noroot", str(path)))
