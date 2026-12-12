@@ -11,7 +11,11 @@ from pathlib import Path
 from qa_agent.report import Finding, Report
 
 JUDGE_PROMPT = (
-    "List the UX and accessibility issues in this page screenshot. "
+    "Audit this page screenshot against this checklist: "
+    "1 contrast of text, 2 images without alt text, "
+    "3 inputs without visible labels, 4 heading order, "
+    "5 icon-only buttons without text, 6 empty or error states, "
+    "7 tiny tap targets or overlapping elements. "
     "Format: one line per issue like 'SEVERITY - what - where'. "
     "Severity is blocker, major or minor. Max 12 lines, no intro."
 )
