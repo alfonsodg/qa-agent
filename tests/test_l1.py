@@ -11,6 +11,10 @@ from qa_agent.l1 import Target, run_l1
 
 class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
+        if self.path == "/noroot":
+            self.send_response(405)
+            self.end_headers()
+            return
         self.send_response(200)
         self.end_headers()
         self.wfile.write(b"ok")
@@ -75,6 +79,16 @@ def test_l1_bloquea_base_caida(tmp_path):
     report = run_l1(Target("http://127.0.0.1:9", str(path), timeout_s=0.5))
     assert not report.passed
     assert any(f.rule == "base-reachable" for f in report.findings)
+
+
+def test_base_con_405_no_bloquea(base_url, tmp_path):
+    spec = _spec(
+        {"/items": {"get": {"operationId": "l", "responses": {"200": {}}}}}
+    )
+    path = tmp_path / "openapi.json"
+    path.write_text(json.dumps(spec))
+    report = run_l1(Target(base_url + "/noroot", str(path)))
+    assert report.passed, report.as_dict()
 
 
 def test_cli_exit_code(base_url, tmp_path, capsys):
