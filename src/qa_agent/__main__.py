@@ -4,9 +4,11 @@ import argparse
 import json
 import sys
 
-from qa_agent.l1 import Target, run_l1
+from qa_agent.l1 import Target, load_spec, run_l1
 from qa_agent.l2 import run_l2
 from qa_agent.l3 import run_l3
+from qa_agent.report import Report
+from qa_agent.strategy import journeys_from_spec
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -28,12 +30,21 @@ def main(argv: list[str] | None = None) -> int:
             print("gate L1 no pasado: niveles altos no corren", file=sys.stderr)
             return 1
     if args.level == "L2":
-        if not args.journey:
-            print("L2 exige --journey con el archivo del recorrido", file=sys.stderr)
+        if args.journey:
+            with open(args.journey) as fh:
+                steps = json.load(fh)
+            journeys = [{"resource": "manual", "steps": steps}]
+        elif args.openapi:
+            journeys = journeys_from_spec(load_spec(args.openapi))
+            if not journeys:
+                print("sin journeys derivables de OpenAPI", file=sys.stderr)
+                return 2
+        else:
+            print("L2 exige --journey o --openapi para derivar", file=sys.stderr)
             return 2
-        with open(args.journey) as fh:
-            journey = json.load(fh)
-        report = run_l2(args.target, journey)
+        reports = [run_l2(args.target, j["steps"]) for j in journeys]
+        findings = [f for r in reports for f in r.findings]
+        report = Report("L2", findings)
     elif args.level == "L3":
         if args.journey:
             with open(args.journey) as fh:
