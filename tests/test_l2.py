@@ -26,10 +26,26 @@ class _Handler(BaseHTTPRequestHandler):
         if self.path == "/lax":
             self._send(200, {"id": "z"})
             return
+        if self.path == "/login":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Set-Cookie", "session=abc; Path=/")
+            body = b'{"ok": true}'
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         _STORE["item"] = {"id": "abc", "name": "x"}
         self._send(201, _STORE["item"])
 
     def do_GET(self):  # noqa: N802
+        if self.path == "/solo-con-sesion":
+            if self.headers.get("Cookie") != "session=abc":
+                self.send_response(401)
+                self.end_headers()
+                return
+            self._send(200, {"secreto": 1})
+            return
         if self.path == "/items/abc" and "item" in _STORE:
             self._send(200, _STORE["item"])
         else:
@@ -76,6 +92,26 @@ def test_l2_falla_en_paso_roto(base_url):
     assert not report.passed
     assert report.findings[0].rule == "step-status"
     assert report.findings[0].detail.startswith("[HTTP RFC 9110]")
+
+
+def test_l2_mantiene_sesion_entre_pasos(base_url):
+    journey = [
+        {
+            "name": "login",
+            "method": "POST",
+            "path": "/login",
+            "body": {"username": "u"},
+            "form": True,
+            "expect_status": 200,
+        },
+        {
+            "name": "zona privada",
+            "method": "GET",
+            "path": "/solo-con-sesion",
+            "expect_fields": ["secreto"],
+        },
+    ]
+    assert run_l2(base_url, journey).passed
 
 
 def test_l2_deriva_2xx_es_major_no_blocker(base_url):

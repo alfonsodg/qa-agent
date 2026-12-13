@@ -2,15 +2,26 @@
 
 from __future__ import annotations
 
+import http.cookiejar
 import json
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from qa_agent import standards as _standards
 
 from qa_agent.report import Finding, Report
+
+_jar: http.cookiejar.CookieJar | None = None
+
+
+def _opener() -> urllib.request.OpenerDirector:
+    global _jar
+    _jar = http.cookiejar.CookieJar()
+    return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(_jar))
+
 
 _PLACEHOLDER = re.compile(r"\{prev\.([a-zA-Z0-9_.]+)\}")
 
@@ -43,16 +54,30 @@ def _render(value: object, prev: object) -> object:
 
 
 def _call(
-    method: str, url: str, body: object, timeout_s: float, auth: object = None
+    method: str,
+    url: str,
+    body: object,
+    timeout_s: float,
+    auth: object = None,
+    form: bool = False,
 ) -> tuple[int | None, object]:
     from qa_agent.l1 import _headers
 
-    data = json.dumps(body).encode() if body is not None else None
+    if form and isinstance(body, dict):
+        data: bytes | None = urllib.parse.urlencode(body).encode()
+    else:
+        data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method.upper(), headers=_headers(auth))  # type: ignore[arg-type]
-    if data is not None:
-        req.add_header("Content-Type", "application/json")
+    req.add_header(
+        "Content-Type", "application/x-www-form-urlencoded" if form else "application/json"
+    )
     try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as r:
+        opener = (
+            _opener()
+            if _jar is None
+            else urllib.request.build_opener(urllib.request.HTTPCookieProcessor(_jar))
+        )
+        with opener.open(req, timeout=timeout_s) as r:
             raw = r.read().decode() or "null"
             try:
                 return r.status, json.loads(raw)
@@ -71,6 +96,8 @@ def _call(
 def run_l2(
     base_url: str, journey: list[dict], timeout_s: float = 10.0, auth: object = None
 ) -> Report:
+    global _jar
+    _jar = None
     findings: list[Finding] = []
     prev: object = {}
     for i, step in enumerate(journey):
@@ -81,7 +108,9 @@ def run_l2(
         body = _render(step.get("body"), prev)
         expected = int(step.get("expect_status", 200 if method.upper() == "GET" else 201))
         start = time.monotonic()
-        status, payload = _call(method, url, body, timeout_s, auth)
+        status, payload = _call(
+            method, url, body, timeout_s, auth, form=bool(step.get("form", False))
+        )
         ms = (time.monotonic() - start) * 1000
         prev = payload
         where = f"{method.upper()} {url} [{name}]"
