@@ -1,0 +1,36 @@
+{
+  "level": "L3",
+  "passed": true,
+  "findings": [
+    {
+      "rule": "ux-vision",
+      "severity": "major",
+      "where": "https://naf.apulab.info/login :: Username field",
+      "detail": "[Nielsen 9] error state (orange border) on Username input with no error message or guidance (juez vision)"
+    },
+    {
+      "rule": "ux-vision",
+      "severity": "minor",
+      "where": "https://naf.apulab.info/login :: \"Remember me on this device\" checkbox",
+      "detail": "[WCAG 2.5.8] checkbox tap target appears under 24px (juez vision)"
+    },
+    {
+      "rule": "ux-vision",
+      "severity": "minor",
+      "where": "https://naf.apulab.info/login :: footer \"NAF · Reports with sources and audio.\"",
+      "detail": "[WCAG 1.4.3] footer text gray on near-white may fall below 4.5:1 (juez vision)"
+    },
+    {
+      "rule": "ux-vision",
+      "severity": "major",
+      "where": "https://naf.apulab.info/login :: header logo icon",
+      "detail": "[WCAG 4.1.2] icon-only logo link/button without accessible name (juez vision)"
+    },
+    {
+      "rule": "ux-vision",
+      "severity": "minor",
+      "where": "https://naf.apulab.info/login :: header logo",
+      "detail": "[WCAG 1.1.1] logo icon image without alt text (juez vision)"
+    }
+  ]
+}
