@@ -15,6 +15,15 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_response(405)
             self.end_headers()
             return
+        if self.path == "/privado":
+            if self.headers.get("Authorization") != "Basic dTpw":
+                self.send_response(401)
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"ok")
+            return
         self.send_response(200)
         self.end_headers()
         self.wfile.write(b"ok")
@@ -87,6 +96,16 @@ def test_base_con_405_no_bloquea(base_url, tmp_path):
     path.write_text(json.dumps(spec))
     report = run_l1(Target(base_url + "/noroot", str(path)))
     assert report.passed, report.as_dict()
+
+
+def test_base_con_auth_basica_pasa(base_url, tmp_path):
+    spec = _spec({"/items": {"get": {"operationId": "l", "responses": {"200": {}}}}})
+    path = tmp_path / "openapi.json"
+    path.write_text(json.dumps(spec))
+    sin = run_l1(Target(base_url + "/privado", str(path)))
+    con = run_l1(Target(base_url + "/privado", str(path), auth=("u", "p")))
+    assert not sin.passed
+    assert con.passed, con.as_dict()
 
 
 def test_cli_exit_code(base_url, tmp_path, capsys):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import time
 import urllib.error
@@ -10,6 +11,16 @@ from dataclasses import dataclass
 
 from qa_agent import standards as _standards
 from qa_agent.report import Finding, Report
+
+Auth = tuple[str, str] | None
+
+
+def _headers(auth: Auth) -> dict:
+    if not auth:
+        return {}
+    raw = base64.b64encode(f"{auth[0]}:{auth[1]}".encode()).decode()
+    return {"Authorization": f"Basic {raw}"}
+
 
 METHODS = ("get", "post", "put", "patch", "delete")
 
@@ -28,20 +39,23 @@ class Target:
     openapi: str | None = None
     timeout_s: float = 10.0
     latency_budget_ms: float = 2000.0
+    auth: Auth = None
 
 
-def load_spec(source: str) -> dict:
+def load_spec(source: str, auth: Auth = None) -> dict:
     if source.startswith(("http://", "https://")):
-        with urllib.request.urlopen(source, timeout=15) as r:
+        req = urllib.request.Request(source, headers=_headers(auth))
+        with urllib.request.urlopen(req, timeout=15) as r:
             return json.load(r)
     with open(source) as fh:
         return json.load(fh)
 
 
-def _get(url: str, timeout_s: float) -> tuple[int | None, float]:
+def _get(url: str, timeout_s: float, auth: Auth = None) -> tuple[int | None, float]:
     start = time.monotonic()
     try:
-        with urllib.request.urlopen(url, timeout=timeout_s) as r:
+        req = urllib.request.Request(url, headers=_headers(auth))
+        with urllib.request.urlopen(req, timeout=timeout_s) as r:
             return r.status, (time.monotonic() - start) * 1000
     except urllib.error.HTTPError as e:
         return e.code, (time.monotonic() - start) * 1000
@@ -67,9 +81,13 @@ def run_l1(target: Target) -> Report:
     if "openapi" not in spec and "swagger" not in spec:
         findings.append(Finding("spec-version", "major", "-", "sin version OpenAPI"))
 
-    status, ms = _get(target.base_url, target.timeout_s)
+    status, ms = _get(target.base_url, target.timeout_s, target.auth)
     if status is None:
         findings.append(Finding("base-reachable", "blocker", target.base_url, "sin respuesta"))
+    elif status in (401, 403) and not target.auth:
+        findings.append(
+            Finding("base-auth", "blocker", target.base_url, f"HTTP {status} sin credenciales")
+        )
     elif status >= 500:
         findings.append(Finding("base-reachable", "major", target.base_url, f"HTTP {status}"))
     if ms > target.latency_budget_ms:

@@ -42,9 +42,13 @@ def _render(value: object, prev: object) -> object:
     return value
 
 
-def _call(method: str, url: str, body: object, timeout_s: float) -> tuple[int | None, object]:
+def _call(
+    method: str, url: str, body: object, timeout_s: float, auth: object = None
+) -> tuple[int | None, object]:
+    from qa_agent.l1 import _headers
+
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method.upper())
+    req = urllib.request.Request(url, data=data, method=method.upper(), headers=_headers(auth))  # type: ignore[arg-type]
     if data is not None:
         req.add_header("Content-Type", "application/json")
     try:
@@ -64,7 +68,9 @@ def _call(method: str, url: str, body: object, timeout_s: float) -> tuple[int | 
         return None, {"_error": str(e)[:160]}
 
 
-def run_l2(base_url: str, journey: list[dict], timeout_s: float = 10.0) -> Report:
+def run_l2(
+    base_url: str, journey: list[dict], timeout_s: float = 10.0, auth: object = None
+) -> Report:
     findings: list[Finding] = []
     prev: object = {}
     for i, step in enumerate(journey):
@@ -75,7 +81,7 @@ def run_l2(base_url: str, journey: list[dict], timeout_s: float = 10.0) -> Repor
         body = _render(step.get("body"), prev)
         expected = int(step.get("expect_status", 200 if method.upper() == "GET" else 201))
         start = time.monotonic()
-        status, payload = _call(method, url, body, timeout_s)
+        status, payload = _call(method, url, body, timeout_s, auth)
         ms = (time.monotonic() - start) * 1000
         prev = payload
         where = f"{method.upper()} {url} [{name}]"
