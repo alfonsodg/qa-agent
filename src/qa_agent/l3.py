@@ -26,15 +26,29 @@ JUDGE_PROMPT = _build_prompt()
 DEFAULT_MODEL = "z-ai/glm-5.3-flash"
 
 
-def screenshot(url: str, out_path: Path) -> Path:
+def _launch(p):  # type: ignore[no-untyped-def]
+    executable = "/usr/bin/chromium" if Path("/usr/bin/chromium").exists() else None
+    kwargs = {"executable_path": executable} if executable else {}
+    return p.chromium.launch(**kwargs)
+
+
+def _new_page(browser, auth):  # type: ignore[no-untyped-def]
+    if auth:
+        ctx = browser.new_context(
+            viewport={"width": 1280, "height": 800},
+            http_credentials={"username": auth[0], "password": auth[1]},
+        )
+        return ctx.new_page()
+    return browser.new_page(viewport={"width": 1280, "height": 800})
+
+
+def screenshot(url: str, out_path: Path, auth: object = None) -> Path:
     from playwright.sync_api import sync_playwright
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    executable = "/usr/bin/chromium" if Path("/usr/bin/chromium").exists() else None
     with sync_playwright() as p:
-        kwargs = {"executable_path": executable} if executable else {}
-        browser = p.chromium.launch(**kwargs)  # type: ignore[arg-type]
-        page = browser.new_page(viewport={"width": 1280, "height": 800})
+        browser = _launch(p)
+        page = _new_page(browser, auth)
         page.goto(url, timeout=30000)
         page.screenshot(path=str(out_path))
         browser.close()
@@ -56,18 +70,16 @@ def parse_findings(text: str) -> list[Finding]:
     return findings
 
 
-def discover_pages(base_url: str, max_pages: int = 5) -> list[str]:
+def discover_pages(base_url: str, max_pages: int = 5, auth: object = None) -> list[str]:
     """Crawl a un nivel: enlaces mismo origen desde la portada."""
     from playwright.sync_api import sync_playwright
     from urllib.parse import urljoin, urlparse
 
     origin = f"{urlparse(base_url).scheme}://{urlparse(base_url).netloc}"
     found: list[str] = [base_url.rstrip("/") or base_url]
-    executable = "/usr/bin/chromium" if Path("/usr/bin/chromium").exists() else None
     with sync_playwright() as p:
-        kwargs = {"executable_path": executable} if executable else {}
-        browser = p.chromium.launch(**kwargs)  # type: ignore[arg-type]
-        page = browser.new_page()
+        browser = _launch(p)
+        page = _new_page(browser, auth)
         page.goto(base_url, timeout=30000)
         for href in page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)"):
             abs_url = urljoin(base_url, href).split("#")[0].rstrip("/")
@@ -126,14 +138,15 @@ def run_l3(
     pages: list[str] | None = None,
     shot_dir: Path = Path("reports"),
     max_pages: int = 5,
+    auth: object = None,
 ) -> Report:
     key = api_key or os.environ.get("OPENROUTER_API_KEY")
     if not key:
         return Report("L3", [Finding("ux-key", "blocker", "-", "falta OPENROUTER_API_KEY")])
-    targets = pages if pages is not None else discover_pages(target_url, max_pages)
+    targets = pages if pages is not None else discover_pages(target_url, max_pages, auth)
     findings: list[Finding] = []
     for i, page_url in enumerate(targets):
-        shot = screenshot(page_url, shot_dir / f"l3-{i}.png")
+        shot = screenshot(page_url, shot_dir / f"l3-{i}.png", auth)
         try:
             text = judge(shot.read_bytes(), model, key)
         except Exception as e:  # noqa: BLE001

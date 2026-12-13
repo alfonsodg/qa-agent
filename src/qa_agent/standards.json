@@ -5,6 +5,7 @@
     "spec-paths": "OpenAPI",
     "spec-version": "OpenAPI",
     "base-reachable": "HTTP RFC 9110",
+    "base-auth": "HTTP RFC 9110",
     "base-latency": "presupuesto",
     "op-responses": "OpenAPI",
     "op-success": "HTTP RFC 9110",

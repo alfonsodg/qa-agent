@@ -57,7 +57,7 @@ def test_l3_sin_key_es_blocker(tmp_path, monkeypatch):
 def test_l3_flujo_con_juez_simulado(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
 
-    def _fake_shot(url, out):
+    def _fake_shot(url, out, auth=None):
         out.write_bytes(b"png")
         return out
 
