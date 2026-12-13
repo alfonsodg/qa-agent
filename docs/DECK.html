@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8">
+<title>qa-agent — pitch</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: sans-serif; background: #fff; color: #111; }
+  .slide { width: 1280px; height: 720px; padding: 70px 90px; page-break-after: always;
+           display: flex; flex-direction: column; justify-content: center; }
+  .slide:last-child { page-break-after: avoid; }
+  .dark { background: #0d1117; color: #e6edf3; }
+  .kicker { color: #3fb950; font-size: 22px; letter-spacing: 3px; margin-bottom: 18px; }
+  h1 { font-size: 64px; line-height: 1.1; margin-bottom: 16px; }
+  h2 { font-size: 44px; margin-bottom: 22px; }
+  p, li { font-size: 26px; line-height: 1.45; }
+  ul { margin-left: 30px; }
+  li { margin-bottom: 10px; }
+  code { font-size: 22px; background: #f0f0f0; padding: 2px 8px; }
+  .dark code { background: #222; }
+  .cols { display: flex; gap: 40px; }
+  .cols > div { flex: 1; }
+  .num { font-size: 80px; color: #3fb950; }
+</style></head>
+<body>
+<div class="slide dark">
+  <div class="kicker">AGENT STACK 48 · TRACK 01</div>
+  <h1>qa-agent</h1>
+  <p>Leveled QA with gates: API, functional flows, UX — one command, evidence in JSON.</p>
+</div>
+<div class="slide">
+  <div class="kicker">PROBLEM</div>
+  <h2>Agents ship code nobody checks</h2>
+  <ul>
+    <li>43% of AI-generated code needs manual debugging in production.</li>
+    <li>66% of failures are “almost right” solutions — hard to localize.</li>
+    <li>Trust in AI accuracy keeps falling; verification is the underserved need.</li>
+  </ul>
+</div>
+<div class="slide">
+  <div class="kicker">SOLUTION</div>
+  <h2>Three levels, each a gate</h2>
+  <div class="cols">
+    <div><div class="num">L1</div><p><b>API contracts</b> from OpenAPI: statuses, schemas, auth, latency.</p></div>
+    <div><div class="num">L2</div><p><b>Functional journeys</b> derived from the spec, ids chained, sessions kept.</p></div>
+    <div><div class="num">L3</div><p><b>UX audit</b>: crawl, screenshot, vision judge with severity.</p></div>
+  </div>
+</div>
+<div class="slide">
+  <div class="kicker">HOW IT KNOWS WHAT TO TEST</div>
+  <h2>Scope comes from the system</h2>
+  <ul>
+    <li>OpenAPI → every endpoint; CRUD pairs → journeys with id passing.</li>
+    <li>Same-origin crawl → pages to screenshot. No hand-written plan.</li>
+    <li>A level runs only if the previous one passed. Exit code is a CI gate.</li>
+  </ul>
+</div>
+<div class="slide">
+  <div class="kicker">STANDARDS, NOT VIBES</div>
+  <h2>Every finding cites its rule</h2>
+  <ul>
+    <li>L1/L2: OpenAPI, HTTP RFC 9110, OWASP API2:2023.</li>
+    <li>L3: WCAG 2.1 AA (1.4.3, 1.1.1, 3.3.2, 4.1.2, 2.5.8) + Nielsen 9.</li>
+    <li>Criteria live in <code>standards.json</code> — updating a rule never touches code.</li>
+  </ul>
+</div>
+<div class="slide">
+  <div class="kicker">LIVE EVIDENCE · NAF.APULAB.INFO</div>
+  <h2>Real app, real run</h2>
+  <ul>
+    <li>L1: clean on 60 endpoints. L2: login + 4 reads green.</li>
+    <li>L3: 5 cited UX notes on the login page, zero blockers.</li>
+    <li>Secrets only in env; the repo holds no credentials.</li>
+  </ul>
+</div>
+<div class="slide dark">
+  <div class="kicker">STACK &amp; REPO</div>
+  <h2>Try it in one command</h2>
+  <p><code>python -m qa_agent run --target URL --openapi SPEC --level L1</code></p>
+  <p><br>Python 3.14 · Playwright · glm-5.3-flash judge · 25 tests green</p>
+  <p>github.com/alfonsodg/qa-agent (public)</p>
+</div>
+</body>
+</html>
