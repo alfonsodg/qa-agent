@@ -108,6 +108,17 @@ def test_base_con_auth_basica_pasa(base_url, tmp_path):
     assert con.passed, con.as_dict()
 
 
+def test_auth_por_entorno(base_url, tmp_path, capsys, monkeypatch):
+    from qa_agent.__main__ import main
+
+    monkeypatch.setenv("QA_USER", "u")
+    monkeypatch.setenv("QA_PASSWORD", "p")
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    code = main(["run", "--target", base_url, "--openapi", str(tmp_path / "x.json")])
+    assert code == 1  # spec inexistente, pero el auth no estorba
+    assert "spec-parse" in capsys.readouterr().out
+
+
 def test_cli_exit_code(base_url, tmp_path, capsys):
     import sys
 

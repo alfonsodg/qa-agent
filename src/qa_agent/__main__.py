@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 
 from qa_agent.l1 import Target, load_spec, run_l1
@@ -24,7 +25,9 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--user", default=None)
     run.add_argument("--password", default=None)
     args = parser.parse_args(argv)
-    auth = (args.user, args.password) if args.user else None
+    user = args.user or os.environ.get("QA_USER")
+    password = args.password or os.environ.get("QA_PASSWORD")
+    auth = (user, password) if user else None
 
     if args.level in ("L2", "L3"):
         l1_report = run_l1(
